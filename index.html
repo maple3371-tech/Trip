@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>여행 공금 정산</title>
+<style>
+  :root {
+    --ink: #16140f;
+    --paper: #f0e9da;
+    --paper-2: #e6ddc9;
+    --line: #cabd9f;
+    --accent: #b5462b;
+    --accent-soft: #d4836b;
+    --green: #4b6b3f;
+    --muted: #7a715e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.5;
+    padding: 18px 14px 60px;
+    max-width: 640px;
+    margin: 0 auto;
+    background-image: radial-gradient(circle at 20% 0%, rgba(181,70,43,.05), transparent 60%);
+  }
+  .stamp {
+    font-family: "Courier New", monospace;
+    letter-spacing: 2px;
+    font-size: 11px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    margin-bottom: 2px;
+  }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .card {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .card-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+
+  /* member balances */
+  .member-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .member-row:last-child { border-bottom: none; }
+  .m-name { font-weight: 700; font-size: 16px; flex: 0 0 auto; min-width: 56px; }
+  .m-bar-wrap { flex: 1; }
+  .m-bar-bg { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .m-bar-fill { height: 100%; background: var(--green); border-radius: 4px; transition: width .4s ease; }
+  .m-bar-fill.low { background: var(--accent); }
+  .m-amounts { text-align: right; flex: 0 0 auto; min-width: 92px; }
+  .m-left { font-weight: 800; font-size: 17px; }
+  .m-left.neg { color: var(--accent); }
+  .m-spent { font-size: 11px; color: var(--muted); }
+
+  /* controls */
+  .seg { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .seg button {
+    flex: 1; min-width: 0;
+    border: 1px solid var(--line); background: transparent;
+    padding: 9px 6px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    color: var(--ink); cursor: pointer;
+  }
+  .seg button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 5px; }
+  input[type=text], input[type=number], select, input[type=date] {
+    width: 100%; padding: 11px 12px; font-size: 16px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--paper);
+    color: var(--ink); font-family: inherit;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); outline-offset: -1px; }
+
+  .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .chip {
+    display: flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px;
+    font-size: 14px; cursor: pointer; user-select: none; background: var(--paper);
+  }
+  .chip.on { border-color: var(--green); background: rgba(75,107,63,.12); font-weight: 600; }
+  .chip input { width: 16px; height: 16px; accent-color: var(--green); }
+
+  .btn {
+    width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 16px; font-weight: 700;
+    cursor: pointer; margin-top: 14px;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* day log */
+  .day-block { margin-bottom: 16px; }
+  .day-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 2px solid var(--ink); padding-bottom: 4px; margin-bottom: 8px;
+  }
+  .day-date { font-weight: 800; font-size: 15px; }
+  .day-sum { font-size: 13px; color: var(--accent); font-weight: 700; }
+  .entry {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    padding: 8px 0; border-bottom: 1px dashed var(--line);
+  }
+  .entry:last-child { border-bottom: none; }
+  .e-main { flex: 1; }
+  .e-title { font-weight: 600; font-size: 15px; }
+  .e-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .e-right { text-align: right; flex: 0 0 auto; }
+  .e-amt { font-weight: 700; }
+  .e-del {
+    background: none; border: none; color: var(--accent); font-size: 12px;
+    cursor: pointer; margin-top: 2px; padding: 0;
+  }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 20px 0; }
+  .loading { text-align: center; color: var(--muted); padding: 30px; }
+  .reset { text-align: center; margin-top: 24px; }
+  .reset button { background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="stamp">▸ JAPAN TRIP · 6/24–6/26</div>
+  <h1>여행 공금 정산</h1>
+  <p class="sub">인당 ¥30,000 출발 · 쓴 만큼 차감</p>
+
+  <div id="app"><div class="loading">불러오는 중…</div></div>
+
+  <div class="reset">
+    <button onclick="resetAll()">전체 초기화</button>
+  </div>
+
+<script>
+const MEMBERS = ["민아","유진","단하","윤지"];   // 필요시 이름 수정
+const START = 30000;                      // 인당 시작 금액(엔)
+const DAYS = ["2026-06-24","2026-06-25","2026-06-26"];
+const KEY = "trip:expenses";
+
+let expenses = [];
+let mode = "split";          // split | individual
+let logView = "date";        // date | person  (기록 보기 방식)
+let selected = {};           // 개별모드 체크 상태
+
+// ---------- storage ----------
+// Claude 앱(window.storage)이 있으면 사용, 없으면 브라우저 localStorage 사용
+const hasCloud = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function";
+
+async function load() {
+  try {
+    if (hasCloud) {
+      const r = await window.storage.get(KEY);
+      expenses = r && r.value ? JSON.parse(r.value) : [];
+    } else {
+      const v = localStorage.getItem(KEY);
+      expenses = v ? JSON.parse(v) : [];
+    }
+  } catch (e) { expenses = []; }
+  render();
+}
+async function save() {
+  try {
+    if (hasCloud) {
+      await window.storage.set(KEY, JSON.stringify(expenses));
+    } else {
+      localStorage.setItem(KEY, JSON.stringify(expenses));
+    }
+  } catch (e) { alert("저장 실패: " + e); }
+}
+
+// ---------- calc ----------
+function spentBy(name) {
+  let total = 0;
+  for (const e of expenses) {
+    if (e.people.includes(name)) total += e.amount / e.people.length;
+  }
+  return total;
+}
+function fmt(n) { return "¥" + Math.round(n).toLocaleString(); }
+
+// ---------- render ----------
+function render() {
+  const app = document.getElementById("app");
+  app.innerHTML = balancesHTML() + formHTML() + logHTML();
+  attachForm();
+}
+
+function balancesHTML() {
+  let rows = "";
+  for (const m of MEMBERS) {
+    const spent = spentBy(m);
+    const left = START - spent;
+    const pct = Math.max(0, Math.min(100, left / START * 100));
+    const low = left < START * 0.25;
+    rows += `
+      <div class="member-row">
+        <div class="m-name">${m}</div>
+        <div class="m-bar-wrap">
+          <div class="m-bar-bg"><div class="m-bar-fill ${low?'low':''}" style="width:${pct}%"></div></div>
+        </div>
+        <div class="m-amounts">
+          <div class="m-left ${left<0?'neg':''}">${fmt(left)}</div>
+          <div class="m-spent">쓴 돈 ${fmt(spent)}</div>
+        </div>
+      </div>`;
+  }
+  return `<div class="card"><div class="card-head"><span class="card-title">남은 돈</span></div>${rows}</div>`;
+}
+
+function formHTML() {
+  const chips = MEMBERS.map(m =>
+    `<label class="chip ${selected[m]?'on':''}">
+       <input type="checkbox" data-m="${m}" ${selected[m]?'checked':''}> ${m}
+     </label>`).join("");
+  const dayOpts = DAYS.map(d => {
+    const dd = d.slice(5).replace("-","/");
+    return `<option value="${d}">${dd}</option>`;
+  }).join("");
+  return `
+  <div class="card">
+    <div class="card-head"><span class="card-title">지출 추가</span></div>
+    <div class="seg">
+      <button id="mSplit" class="${mode==='split'?'on':''}" onclick="setMode('split')">공동 (1/N)</button>
+      <button id="mInd" class="${mode==='individual'?'on':''}" onclick="setMode('individual')">개별</button>
+    </div>
+
+    <label>내용</label>
+    <input type="text" id="fTitle" placeholder="예: 라멘, 편의점, 택시">
+
+    <label>금액 (¥)</label>
+    <input type="number" id="fAmount" inputmode="numeric" placeholder="0">
+
+    <label>날짜</label>
+    <select id="fDate">${dayOpts}</select>
+
+    <label>${mode==='split' ? '나눌 사람 (체크한 인원이 1/N)' : '쓴 사람 (한 명 선택)'}</label>
+    <div class="split-grid">${chips}</div>
+
+    <button class="btn" id="addBtn">기록 추가</button>
+    <p class="hint">${mode==='split'
+      ? '체크한 인원수로 금액을 똑같이 나눠 각자에서 차감해요.'
+      : '체크한 사람(들) 각각의 잔액에서 전액 차감해요. 한 명만 골라도 됩니다.'}</p>
+  </div>`;
+}
+
+function logHTML() {
+  const tabs = `
+    <div class="seg" style="margin-bottom:14px">
+      <button class="${logView==='date'?'on':''}" onclick="setLogView('date')">날짜별</button>
+      <button class="${logView==='person'?'on':''}" onclick="setLogView('person')">인물별</button>
+    </div>`;
+  const body = logView === 'date' ? logByDate() : logByPerson();
+  return `<div class="card"><div class="card-head"><span class="card-title">기록</span></div>${tabs}${body}</div>`;
+}
+
+function entryHTML(e, opts={}) {
+  const per = e.amount / e.people.length;
+  let meta;
+  if (opts.context === 'person') {
+    // 인물별 보기: 이 사람이 실제 부담한 금액 + 날짜
+    const dd = e.date.slice(5).replace("-","/");
+    meta = e.people.length > 1
+      ? `${dd} · ${e.people.join(", ")} 나눔`
+      : `${dd} · 단독`;
+  } else {
+    meta = e.people.length > 1
+      ? `${e.people.join(", ")} · 1인 ${fmt(per)}`
+      : `${e.people[0]}`;
+  }
+  const showAmt = opts.context === 'person' ? per : e.amount;
+  const amtLabel = (opts.context === 'person' && e.people.length > 1)
+    ? `${fmt(showAmt)}` : fmt(showAmt);
+  return `<div class="entry">
+      <div class="e-main">
+        <div class="e-title">${escapeHtml(e.title||'(무제)')}</div>
+        <div class="e-meta">${meta}</div>
+      </div>
+      <div class="e-right">
+        <div class="e-amt">${amtLabel}</div>
+        <button class="e-del" onclick="del(${e.id})">삭제</button>
+      </div>
+    </div>`;
+}
+
+function logByDate() {
+  let out = "", any = false;
+  for (const d of DAYS) {
+    const items = expenses.filter(e => e.date === d).sort((a,b)=>b.id-a.id);
+    const daySum = items.reduce((s,e)=>s+e.amount,0);
+    const dd = d.slice(5).replace("-","/");
+    out += `<div class="day-block">
+      <div class="day-head"><span class="day-date">${dd}</span><span class="day-sum">${daySum?fmt(daySum):'—'}</span></div>`;
+    if (!items.length) {
+      out += `<div class="empty" style="padding:10px 0">기록 없음</div>`;
+    } else {
+      any = true;
+      for (const e of items) out += entryHTML(e);
+    }
+    out += `</div>`;
+  }
+  if (!any) out += `<p class="empty">아직 기록이 없어요. 위에서 첫 지출을 추가해보세요.</p>`;
+  return out;
+}
+
+function logByPerson() {
+  // 인물별: 막대그래프(쓴 돈 비교) + 각자 부담한 내역
+  const spents = MEMBERS.map(m => ({ m, spent: spentBy(m) }));
+  const maxSpent = Math.max(1, ...spents.map(s => s.spent));
+
+  let bars = `<div style="margin-bottom:16px">`;
+  for (const {m, spent} of spents) {
+    const pct = spent / maxSpent * 100;
+    bars += `
+      <div class="member-row" style="padding:9px 0">
+        <div class="m-name">${m}</div>
+        <div class="m-bar-wrap">
+          <div class="m-bar-bg"><div class="m-bar-fill" style="width:${pct}%;background:var(--accent)"></div></div>
+        </div>
+        <div class="m-amounts"><div class="m-left" style="font-size:15px">${fmt(spent)}</div></div>
+      </div>`;
+  }
+  bars += `</div>`;
+
+  let out = bars, any = false;
+  for (const m of MEMBERS) {
+    const items = expenses
+      .filter(e => e.people.includes(m))
+      .sort((a,b)=>b.id-a.id);
+    const sum = items.reduce((s,e)=>s + e.amount/e.people.length, 0);
+    out += `<div class="day-block">
+      <div class="day-head"><span class="day-date">${m}</span><span class="day-sum">${sum?fmt(sum):'—'}</span></div>`;
+    if (!items.length) {
+      out += `<div class="empty" style="padding:10px 0">기록 없음</div>`;
+    } else {
+      any = true;
+      for (const e of items) out += entryHTML(e, {context:'person'});
+    }
+    out += `</div>`;
+  }
+  if (!any) out += `<p class="empty">아직 기록이 없어요.</p>`;
+  return out;
+}
+
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// ---------- actions ----------
+function setMode(m){ mode = m; selected = {}; render(); }
+function setLogView(v){ logView = v; render(); }
+
+function attachForm() {
+  document.querySelectorAll('.chip input').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const m = cb.dataset.m;
+      if (mode === 'individual') {
+        // 개별: 여러 명 가능하지만 각자 전액 차감. 토글만.
+        selected[m] = cb.checked;
+      } else {
+        selected[m] = cb.checked;
+      }
+      // chip 하이라이트
+      cb.closest('.chip').classList.toggle('on', cb.checked);
+    });
+  });
+  document.getElementById('addBtn').addEventListener('click', add);
+}
+
+async function add() {
+  const title = document.getElementById('fTitle').value.trim();
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  const date = document.getElementById('fDate').value;
+  const people = MEMBERS.filter(m => selected[m]);
+
+  if (!amount || amount <= 0) { alert("금액을 입력하세요"); return; }
+  if (!people.length) { alert("사람을 선택하세요"); return; }
+
+  if (mode === 'split') {
+    expenses.push({ id: Date.now(), title, amount, date, people });
+  } else {
+    // 개별: 선택한 사람마다 각자 전액 차감되는 별도 기록 생성
+    let base = Date.now();
+    people.forEach((p,i) => {
+      expenses.push({ id: base+i, title, amount, date, people: [p] });
+    });
+  }
+  selected = {};
+  await save();
+  render();
+}
+
+async function del(id) {
+  expenses = expenses.filter(e => e.id !== id);
+  await save();
+  render();
+}
+
+async function resetAll() {
+  if (!confirm("모든 기록을 삭제할까요?")) return;
+  expenses = [];
+  await save();
+  render();
+}
+
+load();
+</script>
+</body>
+</html>
